@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pembaca Metadata Foto Cepat</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- EXIF-JS Library for reading metadata -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exif-js/2.3.0/exif.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        /* Custom file input styling */
+        .custom-file-input {
+            cursor: pointer;
+            background-color: #10b981; /* Warna hijau untuk kecepatan */
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s;
+            display: inline-block;
+            text-align: center;
+        }
+        .custom-file-input:hover {
+            background-color: #059669;
+        }
+        /* Hide the default file input visually */
+        input[type="file"] {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex items-center justify-center">
+
+    <div class="w-full max-w-4xl bg-white shadow-2xl rounded-xl p-6 md:p-10 border border-gray-100">
+
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-extrabold text-gray-800 mb-2">
+                <span class="text-emerald-500">Fast EXIF</span> Metadata Reader
+            </h1>
+            <p class="text-gray-500 text-lg">Hanya membaca metadata (header file) tanpa memuat seluruh data piksel gambar.</p>
+        </header>
+
+        <!-- Bagian Input File -->
+        <div class="mb-8 p-6 bg-emerald-50 rounded-lg border-2 border-emerald-200 border-dashed text-center">
+            <label for="file-upload" class="custom-file-input text-lg font-semibold shadow-md hover:shadow-lg">
+                Pilih File Foto
+            </label>
+            <input id="file-upload" type="file" accept="image/jpeg, image/tiff" onchange="handleFileSelect(event)">
+            <p id="file-name-display" class="mt-4 text-gray-600 truncate"></p>
+        </div>
+
+        <!-- Area Hasil Metadata -->
+        <div id="metadata-output" class="hidden">
+            <h2 class="text-2xl font-bold text-gray-700 mb-4 border-b pb-2">Detail Metadata (EXIF)</h2>
+
+            <div id="metadata-list" class="space-y-3">
+                <!-- Data metadata akan dimasukkan di sini oleh JavaScript -->
+            </div>
+        </div>
+
+        <!-- Area Pesan Kesalahan/Peringatan -->
+        <div id="message-area" class="mt-6 p-4 rounded-lg text-center hidden">
+            <!-- Pesan akan ditampilkan di sini -->
+        </div>
+
+    </div>
+
+    <script>
+        const metadataOutput = document.getElementById('metadata-output');
+        const metadataList = document.getElementById('metadata-list');
+        const fileNameDisplay = document.getElementById('file-name-display');
+        const messageArea = document.getElementById('message-area');
+        
+        /**
+         * Menampilkan pesan notifikasi (info/error).
+         * @param {string} message - Pesan yang akan ditampilkan.
+         * @param {string} type - Tipe pesan ('error' atau 'info').
+         */
+        function showMessage(message, type = 'info') {
+            messageArea.textContent = message;
+            messageArea.classList.remove('hidden', 'bg-red-100', 'text-red-800', 'bg-yellow-100', 'text-yellow-800');
+            
+            if (type === 'error') {
+                messageArea.classList.add('bg-red-100', 'text-red-800', 'font-medium');
+            } else {
+                messageArea.classList.add('bg-yellow-100', 'text-yellow-800', 'font-medium');
+            }
+        }
+
+        /**
+         * Menampilkan metadata yang diekstrak.
+         * @param {object} exifData - Objek yang berisi data EXIF.
+         */
+        function showMetadata(exifData) {
+            metadataList.innerHTML = ''; // Kosongkan daftar sebelumnya
+            let dataFound = false;
+
+            // Iterasi melalui semua properti dalam data EXIF
+            for (const key in exifData) {
+                if (exifData.hasOwnProperty(key) && key !== 'Orientation') {
+                    const value = exifData[key];
+
+                    // Abaikan nilai yang tidak berguna
+                    if (value && value !== 'undefined' && String(value).trim() !== '') {
+                        dataFound = true;
+
+                        const row = document.createElement('div');
+                        row.className = 'flex flex-col sm:flex-row border-b border-gray-100 py-2';
+                        
+                        // Kolom Kunci (Key)
+                        const keyElement = document.createElement('div');
+                        keyElement.className = 'sm:w-1/3 font-semibold text-gray-600 capitalize';
+                        keyElement.textContent = key.replace(/([A-Z])/g, ' $1').trim(); // Memisahkan CamelCase
+
+                        // Kolom Nilai (Value)
+                        const valueElement = document.createElement('div');
+                        valueElement.className = 'sm:w-2/3 text-gray-800 break-words mt-1 sm:mt-0';
+                        valueElement.textContent = value;
+
+                        row.appendChild(keyElement);
+                        row.appendChild(valueElement);
+                        metadataList.appendChild(row);
+                    }
+                }
+            }
+
+            if (dataFound) {
+                metadataOutput.classList.remove('hidden');
+                messageArea.classList.add('hidden');
+            } else {
+                showMessage('Tidak ditemukan metadata EXIF yang terstruktur dalam file ini. Coba dengan foto JPEG lain.', 'info');
+                metadataOutput.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Dipanggil saat file dipilih.
+         * Hanya membaca header metadata, mengabaikan data piksel gambar, sehingga sangat cepat.
+         * @param {Event} event - Event file input change.
+         */
+        function handleFileSelect(event) {
+            const files = event.target.files;
+            if (files.length === 0) {
+                fileNameDisplay.textContent = 'Tidak ada file yang dipilih.';
+                metadataOutput.classList.add('hidden');
+                messageArea.classList.add('hidden');
+                return;
+            }
+
+            const file = files[0];
+            fileNameDisplay.textContent = `File dipilih: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
+
+            // Sembunyikan hasil sebelumnya
+            metadataOutput.classList.add('hidden');
+            messageArea.classList.add('hidden');
+            
+            // Proses utama: Baca Metadata EXIF
+            EXIF.getData(file, function() {
+                const exifData = EXIF.getAllTags(this);
+                
+                if (Object.keys(exifData).length === 0) {
+                    showMessage('Tidak ada data EXIF yang ditemukan dalam file ini. Pastikan itu adalah foto JPEG/TIFF yang berisi metadata.', 'error');
+                } else {
+                    showMetadata(exifData);
+                }
+            });
+        }
+
+        // Tampilkan pesan awal
+        window.onload = function() {
+            showMessage('Pilih file foto (JPEG atau TIFF) untuk memulai pembacaan metadata yang cepat.', 'info');
+        }
+
+    </script>
+</body>
+</html>
